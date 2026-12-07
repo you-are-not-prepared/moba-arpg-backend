@@ -45,6 +45,7 @@ switch ($Action) {
         Compose @('up', '-d', '--build')
         Write-Host ''
         Write-Host 'Backend: http://localhost:8080/health (may take a few seconds to answer)'
+        Write-Host 'API docs: http://localhost:8080/scalar'
     }
     'db' {
         Compose @('up', '-d', 'db')

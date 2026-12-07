@@ -25,14 +25,14 @@ public static partial class MatchEndpoints
 
     public static void MapMatchEndpoints(this WebApplication app)
     {
-        RouteGroupBuilder matches = app.MapGroup("/matches").RequireAuthorization();
-        matches.MapPost("/", Start);
-        matches.MapPost("/{id:guid}/result", Report);
+        RouteGroupBuilder matches = app.MapGroup("/matches").RequireAuthorization().WithTags("Matches");
+        matches.MapPost("/", Start).Produces<StartMatchResponse>(StatusCodes.Status201Created);
+        matches.MapPost("/{id:guid}/result", Report).Produces(StatusCodes.Status204NoContent);
 
-        RouteGroupBuilder me = app.MapGroup("/me").RequireAuthorization();
-        me.MapGet("/matches", History);
-        me.MapGet("/matches/{id:guid}", Detail);
-        me.MapGet("/stats", Stats);
+        RouteGroupBuilder me = app.MapGroup("/me").RequireAuthorization().WithTags("Matches");
+        me.MapGet("/matches", History).Produces<MatchHistoryResponse>();
+        me.MapGet("/matches/{id:guid}", Detail).Produces<MatchDetailResponse>();
+        me.MapGet("/stats", Stats).Produces<PlayerStatsResponse>();
     }
 
     static async Task<IResult> Start(StartMatchRequest request, HttpContext http, MobaDbContext db)

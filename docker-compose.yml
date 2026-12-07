@@ -28,6 +28,8 @@ services:
     environment:
       ConnectionStrings__Default: "Host=db;Port=5432;Database=moba;Username=moba;Password=${DB_PASSWORD:-local-dev-only};Gss Encryption Mode=Disable"
       GameServer__Key: ${GAME_SERVER_KEY:-local-dev-only-server-key}
+      # API docs at http://localhost:8080/scalar. Fine here (local only); leave it out on a real server.
+      ApiDocs__Enabled: "true"
     depends_on:
       db:
         condition: service_healthy

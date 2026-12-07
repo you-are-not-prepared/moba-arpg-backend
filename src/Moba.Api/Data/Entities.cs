@@ -16,6 +16,8 @@ public class Account
     public required string PasswordHash { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? LastLoginAt { get; set; }
+    // Can use the admin endpoints (the backoffice). Set with "moba admin <username>", never through the API.
+    public bool IsAdmin { get; set; }
 
     public PlayerProfile? Profile { get; set; }
     public List<Session> Sessions { get; set; } = [];

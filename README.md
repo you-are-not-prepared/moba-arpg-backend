@@ -21,6 +21,7 @@ Or use the `moba` script, which first checks that Docker is running. In a termin
 | `.\moba start` | Database + API (rebuilds after code changes) |
 | `.\moba db` | Only the database, for running the API from your IDE |
 | `.\moba stop` / `.\moba logs` / `.\moba status` | Stop (data is kept) / follow the API log / show what's running |
+| `.\moba admin <username>` | Make an account an admin, so it can use the backoffice (`-Remove` takes it away again) |
 
 In `cmd` it's `moba start`, without `.\`. On Mac/Linux, install PowerShell 7 and run `pwsh scripts/moba.ps1 start`. In VS Code, the same commands are tasks (Terminal → Run Task… → *Backend: start*, …).
 
@@ -46,7 +47,7 @@ JSON in and out. Errors always look like `{"error": "code", "message": "Text to 
 | `POST /auth/register` | – | `{email, username, password}` → `201 {token, expiresAt, profile}` |
 | `POST /auth/login` | – | `{login, password}` (login = email **or** username) → `200 {token, expiresAt, profile}` |
 | `POST /auth/logout` | ✔ | Ends this session → `204` |
-| `GET /me` | ✔ | `{accountId, email, username, level, xp, mmr, settings}` |
+| `GET /me` | ✔ | `{accountId, email, username, level, xp, mmr, settings, isAdmin}` |
 | `PUT /me/settings` | ✔ | Replaces the settings with the JSON object in the body (max 16 KB) → `204` |
 | `POST /matches` | ✔ | Start a match: `{mode, mapLayout, players: [{team, heroId, isBot, isLocal}]}` → `201 {matchId}` |
 | `POST /matches/{id}/result` | ✔ | Finish it, once: `{winnerTeam, cheatsUsed, players: [{slot, level, kills, deaths, assists, creepScore, heroDamage, totalDamage, damageTaken, build}]}` → `204` |
@@ -64,6 +65,7 @@ JSON in and out. Errors always look like `{"error": "code", "message": "Text to 
 - **Passwords:** 8–128 characters. They're stored only as PBKDF2 hashes (ASP.NET Core's `PasswordHasher`).
 - **Usernames:** 3–24 letters, numbers and `_`. Usernames and emails are unique regardless of capitalisation.
 - **Sessions:** last 30 days. The client keeps the token; the database stores only its SHA-256 hash.
+- **Admins:** accounts with admin can use the admin endpoints (for the backoffice, you-are-not-prepared/moba-arpg-backoffice). Everyone else gets `403 forbidden`. Admin is only given or taken away with `.\moba admin <username>` (it needs the database running), never through the API, and it applies right away, without logging in again.
 - **Rate limit:** register and login allow 10 attempts per minute per IP address. After that the API answers `429`.
 - **Wrong logins:** a wrong email, username or password all get the same answer, so nobody can find out which accounts exist.
 
@@ -75,6 +77,7 @@ Common error codes:
 - `invalid_json`
 - `too_large`
 - `rate_limited`
+- `forbidden`
 
 ### How matches are recorded
 

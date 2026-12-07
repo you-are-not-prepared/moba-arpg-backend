@@ -11,7 +11,9 @@ public record LoginRequest(string? Login, string? Password);
 
 public record AuthResponse(string Token, DateTime ExpiresAt, ProfileResponse Profile);
 
-public record ProfileResponse(Guid AccountId, string Email, string Username, int Level, int Xp, int Mmr, JsonElement Settings);
+// `IsAdmin`: the account can use the admin endpoints (the backoffice checks it at login).
+public record ProfileResponse(Guid AccountId, string Email, string Username, int Level, int Xp, int Mmr, JsonElement Settings,
+    bool IsAdmin);
 
 // Every error: a stable code for the client to switch on, and a message to show the player.
 public record ApiError(string Error, string Message);

@@ -176,7 +176,7 @@ public static class AccountEndpoints
     {
         using JsonDocument settings = JsonDocument.Parse(string.IsNullOrEmpty(profile.Settings) ? "{}" : profile.Settings);
         return new ProfileResponse(account.Id, account.Email, account.Username, profile.Level, profile.Xp, profile.Mmr,
-            settings.RootElement.Clone());
+            settings.RootElement.Clone(), account.IsAdmin);
     }
 
     static IResult EmailTaken() =>

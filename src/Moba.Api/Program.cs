@@ -19,7 +19,8 @@ builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>
 
 builder.Services.AddAuthentication(SessionAuthHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthHandler>(SessionAuthHandler.SchemeName, null);
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy(SessionAuthHandler.AdminPolicy, policy => policy.RequireRole(SessionAuthHandler.AdminRole)));
 builder.Services.AddApiDocs();
 
 // Login and registration: at most 10 attempts per minute per IP address (slows down password guessing).

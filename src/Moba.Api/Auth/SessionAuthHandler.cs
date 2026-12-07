@@ -7,7 +7,7 @@ using Moba.Api.Data;
 
 namespace Moba.Api.Auth;
 
-// "Authorization: Bearer <token>" -> the account of a live session.
+// "Authorization: Bearer <token>" -> the account of a live session, with the admin role if the account has it.
 public class SessionAuthHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
@@ -17,6 +17,9 @@ public class SessionAuthHandler(
 {
     public const string SchemeName = "Session";
     public const string SessionIdClaim = "sid";
+    public const string AdminRole = "admin";
+    // Endpoints that require this policy answer 403 to logged-in accounts that aren't admins.
+    public const string AdminPolicy = "Admin";
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -30,16 +33,26 @@ public class SessionAuthHandler(
         string hash = Tokens.Hash(token);
         var session = await db.Sessions.AsNoTracking()
             .Where(s => s.TokenHash == hash && s.ExpiresAt > DateTime.UtcNow)
-            .Select(s => new { s.Id, s.AccountId })
+            .Select(s => new { s.Id, s.AccountId, s.Account.IsAdmin })
             .FirstOrDefaultAsync(Context.RequestAborted);
         if (session == null) return AuthenticateResult.Fail("Unknown or expired session.");
 
-        var identity = new ClaimsIdentity(
-        [
-            new Claim(ClaimTypes.NameIdentifier, session.AccountId.ToString()),
-            new Claim(SessionIdClaim, session.Id.ToString()),
-        ], SchemeName);
+        // Read on every request, so granting or removing admin applies right away, without logging in again.
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, session.AccountId.ToString()),
+            new(SessionIdClaim, session.Id.ToString()),
+        };
+        if (session.IsAdmin) claims.Add(new Claim(ClaimTypes.Role, AdminRole));
+        var identity = new ClaimsIdentity(claims, SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
+    }
+
+    // Logged in, but not allowed (an admin endpoint called by a player): 403 in the usual error shape.
+    protected override async Task HandleForbiddenAsync(AuthenticationProperties properties)
+    {
+        Response.StatusCode = StatusCodes.Status403Forbidden;
+        await Response.WriteAsJsonAsync(new ApiError("forbidden", "Only admins can do that."));
     }
 }
 

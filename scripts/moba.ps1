@@ -7,12 +7,19 @@
 #   moba stop     Stop them (data is kept)
 #   moba logs     Follow the API log (Ctrl+C stops following, not the API)
 #   moba status   Show what's running
+#   moba admin <username>           Make an account an admin (can use the backoffice)
+#   moba admin <username> -Remove   Take admin away again
 #
 # To run the game server too, use moba-arpg-game's script instead: it starts this backend first.
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('start', 'db', 'stop', 'logs', 'status', 'help')]
-    [string]$Action = 'help'
+    [ValidateSet('start', 'db', 'stop', 'logs', 'status', 'admin', 'help')]
+    [string]$Action = 'help',
+    # For "admin": the account's username.
+    [Parameter(Position = 1)]
+    [string]$Username,
+    # For "admin": take admin away instead of granting it.
+    [switch]$Remove
 )
 
 $backendDir = Split-Path -Parent $PSScriptRoot
@@ -55,6 +62,18 @@ switch ($Action) {
     'stop' { Compose @('down') }
     'logs' { Compose @('logs', '-f', 'api') }
     'status' { Compose @('ps') }
+    'admin' {
+        # Same rule as the API's usernames, which also keeps the SQL below safe.
+        if ($Username -notmatch '^[A-Za-z0-9_]{3,24}$') { Fail 'Usage: moba admin <username> [-Remove]' }
+        $value = if ($Remove) { 'false' } else { 'true' }
+        $sql = "UPDATE accounts SET is_admin = $value WHERE normalized_username = '$($Username.ToLowerInvariant())' RETURNING username;"
+        Push-Location $backendDir
+        try { $updated = docker compose exec -T db psql -U moba -d moba -v ON_ERROR_STOP=1 -tA -c $sql } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { Fail 'Could not reach the database. Start it first with: moba start (or moba db)' }
+        $name = ($updated | Where-Object { $_ -and $_ -notmatch '^UPDATE ' } | Select-Object -First 1)
+        if (-not $name) { Fail "No account named '$Username'." }
+        if ($Remove) { Write-Host "$name is no longer an admin." } else { Write-Host "$name is now an admin." }
+    }
     'help' {
         Write-Host @'
 moba start    Database + API on localhost:8080, rebuilding after code changes
@@ -62,6 +81,8 @@ moba db       Only the database, for running the API from your IDE or with dotne
 moba stop     Stop them (data is kept)
 moba logs     Follow the API log (Ctrl+C stops following, not the API)
 moba status   Show what's running
+moba admin <username>           Make an account an admin (can use the backoffice)
+moba admin <username> -Remove   Take admin away again
 '@
     }
 }

@@ -19,11 +19,13 @@ public static partial class MatchEndpoints
 
     public static void MapGameServerEndpoints(this WebApplication app)
     {
-        app.MapPost("/me/join-ticket", CreateJoinTicket).RequireAuthorization();
+        app.MapPost("/me/join-ticket", CreateJoinTicket).RequireAuthorization().WithTags("Game server")
+            .Produces<JoinTicketResponse>();
 
-        RouteGroupBuilder server = app.MapGroup("/server").AddEndpointFilter(RequireServerKey);
-        server.MapPost("/join-tickets/redeem", RedeemJoinTicket);
-        server.MapPost("/matches", RecordServerMatch);
+        RouteGroupBuilder server = app.MapGroup("/server").AddEndpointFilter(RequireServerKey)
+            .WithMetadata(new ApiDocs.RequiresGameServerKey()).WithTags("Game server");
+        server.MapPost("/join-tickets/redeem", RedeemJoinTicket).Produces<RedeemTicketResponse>();
+        server.MapPost("/matches", RecordServerMatch).Produces<StartMatchResponse>(StatusCodes.Status201Created);
     }
 
     static IResult CreateJoinTicket(HttpContext http)

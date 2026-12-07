@@ -39,6 +39,8 @@ On the very first start the API log shows one `fail: ... __EFMigrationsHistory` 
 
 JSON in and out. Errors always look like `{"error": "code", "message": "Text to show the player"}`.
 
+**Docs and testing ground:** http://localhost:8080/scalar lists every endpoint with its request and response shapes, and lets you send requests from the page. Log in with `POST /auth/login`, copy the `token`, and paste it under Authentication (scheme `Session`) to call the ✔ endpoints. The raw OpenAPI document (for Postman and similar tools) is at http://localhost:8080/openapi/v1.json. Both are on in Development (`dotnet run` opens the page) and in the local docker-compose (`ApiDocs__Enabled`); keep them off on a public server.
+
 | Endpoint | Auth | Does |
 |---|---|---|
 | `POST /auth/register` | – | `{email, username, password}` → `201 {token, expiresAt, profile}` |

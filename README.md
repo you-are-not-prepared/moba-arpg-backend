@@ -57,15 +57,22 @@ JSON in and out. Errors always look like `{"error": "code", "message": "Text to 
 | `POST /me/join-ticket` | ✔ | `{ticket, expiresAt}`: proof of who you are, for joining a game server (valid 2 minutes) |
 | `POST /server/join-tickets/redeem` | Server key | `{ticket}` → `{accountId, username}` |
 | `POST /server/matches` | Server key | A finished game-server match: `{mode, mapLayout, durationSeconds, winnerTeam, cheatsUsed, players: [{team, heroId, isBot, accountId, level, kills, deaths, assists, creepScore, heroDamage, totalDamage, damageTaken, build}]}` → `201 {matchId}` |
+| `GET /admin/overview?days=7` | Admin | Totals (players, new and active players, matches, cheat matches, average length) and finished matches per day by mode (max 90 days) |
+| `GET /admin/players?search=&sort=&page=&pageSize=` | Admin | Accounts, searchable by username or email; `sort` = `newest` (default), `lastLogin` or `username` |
+| `GET /admin/players/{id}` | Admin | One account: profile, stats, heroes, active sessions and the last 20 matches |
+| `GET /admin/matches?mode=&map=&hero=&source=&cheats=&accountId=&status=&page=&pageSize=` | Admin | Matches, newest first; `source` = `server` or `client`, `status` = `finished` (default), `unfinished` or `all` |
+| `GET /admin/matches/{id}` | Admin | One match: every player's numbers and build, who started it |
+| `GET /admin/heroes?days=&mode=&includeBots=` | Admin | Picks, wins, win rate and averages per hero, without cheat matches (all time unless `days`) |
 | `GET /health` | – | `{status, database}` |
 
-**Auth** means the header `Authorization: Bearer <token>`. **Server key** means the header `X-Game-Server-Key: <GAME_SERVER_KEY>`; only the game server has it.
+**Auth** means the header `Authorization: Bearer <token>`. **Admin** is the same header from an admin account (see Rules). Lists from admin endpoints come as `{items, total, page, pageSize}` (25 per page by default, max 100). **Server key** means the header `X-Game-Server-Key: <GAME_SERVER_KEY>`; only the game server has it.
 
 **Rules**
 - **Passwords:** 8–128 characters. They're stored only as PBKDF2 hashes (ASP.NET Core's `PasswordHasher`).
 - **Usernames:** 3–24 letters, numbers and `_`. Usernames and emails are unique regardless of capitalisation.
 - **Sessions:** last 30 days. The client keeps the token; the database stores only its SHA-256 hash.
 - **Admins:** accounts with admin can use the admin endpoints (for the backoffice, you-are-not-prepared/moba-arpg-backoffice). Everyone else gets `403 forbidden`. Admin is only given or taken away with `.\moba admin <username>` (it needs the database running), never through the API, and it applies right away, without logging in again.
+- **Backoffice in the browser (CORS):** only the addresses in `Backoffice:Origins` may call the API from a browser page. Development and the local docker-compose allow `http://localhost:5173` (the backoffice's dev server); add more with `Backoffice__Origins__1`, ….
 - **Rate limit:** register and login allow 10 attempts per minute per IP address. After that the API answers `429`.
 - **Wrong logins:** a wrong email, username or password all get the same answer, so nobody can find out which accounts exist.
 

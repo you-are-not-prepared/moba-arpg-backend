@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Moba.Api;
+using Moba.Api.Admin;
 using Moba.Api.Auth;
 using Moba.Api.Data;
 using Moba.Api.Matches;
@@ -22,6 +23,12 @@ builder.Services.AddAuthentication(SessionAuthHandler.SchemeName)
 builder.Services.AddAuthorization(options =>
     options.AddPolicy(SessionAuthHandler.AdminPolicy, policy => policy.RequireRole(SessionAuthHandler.AdminRole)));
 builder.Services.AddApiDocs();
+
+// The backoffice runs in the browser on another address, so the API has to allow it (CORS).
+// Allowed addresses come from config "Backoffice:Origins" (env Backoffice__Origins__0, ...); none = no browser access.
+string[] backofficeOrigins = builder.Configuration.GetSection("Backoffice:Origins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.WithOrigins(backofficeOrigins).AllowAnyHeader().AllowAnyMethod()));
 
 // Login and registration: at most 10 attempts per minute per IP address (slows down password guessing).
 // Behind a reverse proxy (phase 4) the client IP must come from forwarded headers, or everyone shares one limit.
@@ -45,6 +52,7 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
 }
 
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -65,5 +73,6 @@ app.MapGet("/health", async (MobaDbContext db) =>
 app.MapAccountEndpoints();
 app.MapMatchEndpoints();
 app.MapGameServerEndpoints();
+app.MapAdminEndpoints();
 
 app.Run();

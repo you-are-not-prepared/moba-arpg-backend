@@ -28,7 +28,7 @@ public static class ApiDocs
                     + "Errors always look like `{\"error\": \"code\", \"message\": \"Text to show the player\"}`.";
                 // The order the groups appear in on the page.
                 document.Tags = new HashSet<OpenApiTag>(
-                    new[] { "Account", "Matches", "Game server", "Status" }.Select(name => new OpenApiTag { Name = name }));
+                    new[] { "Account", "Matches", "Game server", "Admin", "Status" }.Select(name => new OpenApiTag { Name = name }));
                 document.Components ??= new OpenApiComponents();
                 document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
                 document.Components.SecuritySchemes[SessionScheme] = new OpenApiSecurityScheme

@@ -18,14 +18,18 @@ public static class AccountEndpoints
 
     public static void MapAccountEndpoints(this WebApplication app)
     {
-        RouteGroupBuilder auth = app.MapGroup("/auth");
-        auth.MapPost("/register", Register).RequireRateLimiting(AuthRateLimit);
-        auth.MapPost("/login", Login).RequireRateLimiting(AuthRateLimit);
-        auth.MapPost("/logout", Logout).RequireAuthorization();
+        RouteGroupBuilder auth = app.MapGroup("/auth").WithTags("Account");
+        auth.MapPost("/register", Register).RequireRateLimiting(AuthRateLimit)
+            .Produces<AuthResponse>(StatusCodes.Status201Created);
+        auth.MapPost("/login", Login).RequireRateLimiting(AuthRateLimit)
+            .Produces<AuthResponse>();
+        auth.MapPost("/logout", Logout).RequireAuthorization().Produces(StatusCodes.Status204NoContent);
 
-        RouteGroupBuilder me = app.MapGroup("/me").RequireAuthorization();
-        me.MapGet("/", GetProfile);
-        me.MapPut("/settings", PutSettings);
+        RouteGroupBuilder me = app.MapGroup("/me").RequireAuthorization().WithTags("Account");
+        me.MapGet("/", GetProfile).Produces<ProfileResponse>();
+        // Reads the body itself, so the docs need to be told it takes a JSON object.
+        me.MapPut("/settings", PutSettings).Accepts<JsonElement>("application/json")
+            .Produces(StatusCodes.Status204NoContent);
     }
 
     static async Task<IResult> Register(RegisterRequest request, MobaDbContext db, IPasswordHasher<Account> hasher)

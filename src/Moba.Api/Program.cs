@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Moba.Api;
 using Moba.Api.Auth;
 using Moba.Api.Data;
 using Moba.Api.Matches;
@@ -19,6 +20,7 @@ builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>
 builder.Services.AddAuthentication(SessionAuthHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthHandler>(SessionAuthHandler.SchemeName, null);
 builder.Services.AddAuthorization();
+builder.Services.AddApiDocs();
 
 // Login and registration: at most 10 attempts per minute per IP address (slows down password guessing).
 // Behind a reverse proxy (phase 4) the client IP must come from forwarded headers, or everyone shares one limit.
@@ -46,7 +48,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapGet("/", () => Results.Ok(new { service = "moba-api", status = "running" }));
+app.MapApiDocs();
+
+app.MapGet("/", () => Results.Ok(new { service = "moba-api", status = "running" })).WithTags("Status");
 
 // Liveness + database check, for us and later for the server's monitoring.
 app.MapGet("/health", async (MobaDbContext db) =>
@@ -55,7 +59,7 @@ app.MapGet("/health", async (MobaDbContext db) =>
     return database
         ? Results.Ok(new { status = "ok", database = "ok" })
         : Results.Json(new { status = "degraded", database = "unreachable" }, statusCode: 503);
-});
+}).WithTags("Status");
 
 app.MapAccountEndpoints();
 app.MapMatchEndpoints();

@@ -14,6 +14,7 @@ namespace Moba.Api.Admin;
 //   GET /admin/matches?mode=&map=&hero=&source=&cheats=&accountId=&status=&page=&pageSize=
 //   GET /admin/matches/{id}                          one match: every player's numbers and build
 //   GET /admin/heroes?days=&mode=&includeBots=       per-hero picks, wins and averages
+//   GET /admin/builds?days=&mode=&hero=              how often items, spells and mods end up in final builds, and their win rates
 public static class AdminEndpoints
 {
     const int DefaultPageSize = 25;
@@ -33,6 +34,7 @@ public static class AdminEndpoints
         admin.MapGet("/matches", Matches).Produces<PageResponse<AdminMatchRow>>();
         admin.MapGet("/matches/{id:guid}", MatchDetail).Produces<AdminMatchDetail>();
         admin.MapGet("/heroes", Heroes).Produces<AdminHeroesResponse>();
+        admin.MapGet("/builds", Builds).Produces<AdminBuildsResponse>();
     }
 
     // ---------- Overview ----------
@@ -226,18 +228,7 @@ public static class AdminEndpoints
     // Finished matches without cheats. days: leave out for all time (else 1-365). Bots are left out unless includeBots.
     static async Task<IResult> Heroes(MobaDbContext db, int? days, string? mode, bool? includeBots)
     {
-        IQueryable<Match> matches = db.Matches.AsNoTracking().Where(m => m.EndedAt != null && !m.CheatsUsed);
-        int? range = days == null ? null : Math.Clamp(days.Value, 1, 365);
-        if (range != null)
-        {
-            DateTime from = DateTime.UtcNow.Date.AddDays(-(range.Value - 1));
-            matches = matches.Where(m => m.StartedAt >= from);
-        }
-        if (mode != null)
-        {
-            if (!Enum.TryParse(mode, ignoreCase: true, out MatchMode md) || !Enum.IsDefined(md)) return Invalid("Unknown match mode.");
-            matches = matches.Where(m => m.Mode == md);
-        }
+        if (!TryCleanMatches(db, days, mode, out IQueryable<Match> matches, out int? range, out IResult? error)) return error;
 
         bool bots = includeBots ?? false;
         var rows = await matches.SelectMany(m => m.Players)
@@ -260,7 +251,106 @@ public static class AdminEndpoints
         return Results.Ok(new AdminHeroesResponse(range, await matches.CountAsync(), heroes));
     }
 
+    // ---------- Builds ----------
+
+    // Final builds of players (never bots) in finished matches without cheats. Each item, spell or mod counts once per build
+    // it's in, so `Builds` is "how many builds had it" and `WinRate` is the share of those players who won.
+    static async Task<IResult> Builds(MobaDbContext db, int? days, string? mode, string? hero)
+    {
+        if (!TryCleanMatches(db, days, mode, out IQueryable<Match> matches, out int? range, out IResult? error)) return error;
+        hero = string.IsNullOrWhiteSpace(hero) ? null : hero.Trim();
+
+        var players = matches.SelectMany(m => m.Players).Where(p => !p.IsBot && (hero == null || p.HeroId == hero));
+        var rows = await players.Where(p => p.Build != null)
+            .Select(p => new { Won = p.Team == p.Match.WinnerTeam, p.Build })
+            .ToListAsync();
+        int withoutBuild = await players.CountAsync(p => p.Build == null);
+
+        var items = new Dictionary<string, Tally>();
+        var spells = new Dictionary<string, (Tally Total, Dictionary<int, Tally> Ranks)>();
+        var mods = new Dictionary<string, (Tally Total, Dictionary<string, Tally> Spells)>();
+        foreach (var row in rows)
+        {
+            PlayerBuild build = JsonSerializer.Deserialize<PlayerBuild>(row.Build!, JsonOptions) ?? EmptyBuild;
+            foreach (string item in (build.Items ?? []).Where(i => !string.IsNullOrEmpty(i)).Distinct())
+                Count(items, item, row.Won);
+
+            var builtSpells = (build.Spells ?? []).Where(s => !string.IsNullOrEmpty(s.Id)).ToList();
+            foreach (var spell in builtSpells.GroupBy(s => s.Id!))
+            {
+                // The same spell twice in one build is unlikely; if it happens, its highest rank counts.
+                int rank = spell.Max(s => s.Rank);
+                if (!spells.TryGetValue(spell.Key, out var entry)) spells[spell.Key] = entry = (new Tally(), []);
+                entry.Total.Add(row.Won);
+                Count(entry.Ranks, rank, row.Won);
+            }
+
+            var socketed = builtSpells.SelectMany(s => (s.Mods ?? []).Where(m => !string.IsNullOrEmpty(m)).Select(m => (Mod: m, Spell: s.Id!)));
+            foreach (var mod in socketed.GroupBy(x => x.Mod))
+            {
+                if (!mods.TryGetValue(mod.Key, out var entry)) mods[mod.Key] = entry = (new Tally(), []);
+                entry.Total.Add(row.Won);
+                foreach (string spellId in mod.Select(x => x.Spell).Distinct()) Count(entry.Spells, spellId, row.Won);
+            }
+        }
+
+        int total = rows.Count;
+        double Rate(int n) => total == 0 ? 0 : Round((double)n / total);
+        List<AdminBuildPartStats> itemStats = items
+            .Select(kv => new AdminBuildPartStats(kv.Key, kv.Value.Builds, kv.Value.Wins, Rate(kv.Value.Builds), kv.Value.WinRate))
+            .OrderByDescending(s => s.Builds).ThenBy(s => s.Id).ToList();
+        List<AdminSpellStats> spellStats = spells.Select(kv => new AdminSpellStats(
+                kv.Key, kv.Value.Total.Builds, kv.Value.Total.Wins, Rate(kv.Value.Total.Builds), kv.Value.Total.WinRate,
+                Round(kv.Value.Ranks.Sum(r => (double)r.Key * r.Value.Builds) / kv.Value.Total.Builds),
+                kv.Value.Ranks.OrderBy(r => r.Key).Select(r => new AdminSpellRank(r.Key, r.Value.Builds, r.Value.Wins, r.Value.WinRate)).ToList()))
+            .OrderByDescending(s => s.Builds).ThenBy(s => s.Id).ToList();
+        List<AdminModStats> modStats = mods.Select(kv => new AdminModStats(
+                kv.Key, kv.Value.Total.Builds, kv.Value.Total.Wins, Rate(kv.Value.Total.Builds), kv.Value.Total.WinRate,
+                kv.Value.Spells.Select(s => new AdminModSpell(s.Key, s.Value.Builds, s.Value.Wins, s.Value.WinRate))
+                    .OrderByDescending(s => s.Builds).ThenBy(s => s.SpellId).ToList()))
+            .OrderByDescending(s => s.Builds).ThenBy(s => s.Id).ToList();
+
+        return Results.Ok(new AdminBuildsResponse(range, hero, total, withoutBuild, itemStats, spellStats, modStats));
+    }
+
+    sealed class Tally
+    {
+        public int Builds, Wins;
+        public void Add(bool won) { Builds++; if (won) Wins++; }
+        public double WinRate => Builds == 0 ? 0 : Round((double)Wins / Builds);
+    }
+
+    static void Count<TKey>(Dictionary<TKey, Tally> tallies, TKey key, bool won) where TKey : notnull
+    {
+        if (!tallies.TryGetValue(key, out Tally? tally)) tallies[key] = tally = new Tally();
+        tally.Add(won);
+    }
+
     // ---------- Helpers ----------
+
+    // Finished matches without cheats, optionally only the last `days` days (1-365; null = all time) and one mode.
+    static bool TryCleanMatches(MobaDbContext db, int? days, string? mode,
+        out IQueryable<Match> matches, out int? range, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out IResult? error)
+    {
+        matches = db.Matches.AsNoTracking().Where(m => m.EndedAt != null && !m.CheatsUsed);
+        range = days == null ? null : Math.Clamp(days.Value, 1, 365);
+        error = null;
+        if (range != null)
+        {
+            DateTime from = DateTime.UtcNow.Date.AddDays(-(range.Value - 1));
+            matches = matches.Where(m => m.StartedAt >= from);
+        }
+        if (!string.IsNullOrEmpty(mode))
+        {
+            if (!Enum.TryParse(mode, ignoreCase: true, out MatchMode md) || !Enum.IsDefined(md))
+            {
+                error = Invalid("Unknown match mode.");
+                return false;
+            }
+            matches = matches.Where(m => m.Mode == md);
+        }
+        return true;
+    }
 
     static (int Page, int Size) Paging(int? page, int? pageSize) =>
         (Math.Max(1, page ?? 1), Math.Clamp(pageSize ?? DefaultPageSize, 1, MaxPageSize));

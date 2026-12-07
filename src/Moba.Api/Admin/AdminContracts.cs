@@ -73,3 +73,27 @@ public record AdminHeroesResponse(int? Days, int Matches, List<AdminHeroStats> H
 public record AdminHeroStats(
     string HeroId, int Picks, int Wins, double WinRate,
     double AvgKills, double AvgDeaths, double AvgAssists, double AvgCreepScore, double AvgHeroDamage);
+
+// ---------- Builds ----------
+
+// `Builds` is how many final builds the numbers cover (players, not bots, in finished matches without cheats);
+// `WithoutBuild` is how many such players have none recorded (matches from before builds were tracked).
+// `Days` is null for all time, `Hero` null for every hero. Lists are most common first.
+public record AdminBuildsResponse(
+    int? Days, string? Hero, int Builds, int WithoutBuild,
+    List<AdminBuildPartStats> Items, List<AdminSpellStats> Spells, List<AdminModStats> Mods);
+
+// One item: how many builds had it, how many of those players won, share of all builds (0-1) and win rate (0-1).
+public record AdminBuildPartStats(string Id, int Builds, int Wins, double PickRate, double WinRate);
+
+// One spell, plus how far it was levelled: one entry per final rank (0 = in a slot but never learned).
+public record AdminSpellStats(
+    string Id, int Builds, int Wins, double PickRate, double WinRate, double AvgRank, List<AdminSpellRank> Ranks);
+
+public record AdminSpellRank(int Rank, int Builds, int Wins, double WinRate);
+
+// One mod, plus which spells it was socketed in.
+public record AdminModStats(
+    string Id, int Builds, int Wins, double PickRate, double WinRate, List<AdminModSpell> Spells);
+
+public record AdminModSpell(string SpellId, int Builds, int Wins, double WinRate);

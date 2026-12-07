@@ -63,6 +63,7 @@ JSON in and out. Errors always look like `{"error": "code", "message": "Text to 
 | `GET /admin/matches?mode=&map=&hero=&source=&cheats=&accountId=&status=&page=&pageSize=` | Admin | Matches, newest first; `source` = `server` or `client`, `status` = `finished` (default), `unfinished` or `all` |
 | `GET /admin/matches/{id}` | Admin | One match: every player's numbers and build, who started it |
 | `GET /admin/heroes?days=&mode=&includeBots=` | Admin | Picks, wins, win rate and averages per hero, without cheat matches (all time unless `days`) |
+| `GET /admin/builds?days=&mode=&hero=` | Admin | How often each item, spell and mod is in players' final builds and their win rates; spells by rank, mods by spell. Without cheat matches or bots (all time unless `days`); says how many builds it covers |
 | `GET /health` | – | `{status, database}` |
 
 **Auth** means the header `Authorization: Bearer <token>`. **Admin** is the same header from an admin account (see Rules). Lists from admin endpoints come as `{items, total, page, pageSize}` (25 per page by default, max 100). **Server key** means the header `X-Game-Server-Key: <GAME_SERVER_KEY>`; only the game server has it.

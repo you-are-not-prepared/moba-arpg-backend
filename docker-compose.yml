@@ -30,6 +30,8 @@ services:
       GameServer__Key: ${GAME_SERVER_KEY:-local-dev-only-server-key}
       # API docs at http://localhost:8080/scalar. Fine here (local only); leave it out on a real server.
       ApiDocs__Enabled: "true"
+      # The backoffice's address (Vite dev server), so it may call the API from the browser.
+      Backoffice__Origins__0: "http://localhost:5173"
     depends_on:
       db:
         condition: service_healthy

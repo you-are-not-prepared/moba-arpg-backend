@@ -106,7 +106,8 @@ public static partial class MatchEndpoints
             if (!IsPossible(r)) return Invalid("Some of the numbers are impossible.");
             if (!IsValidBuild(r.Build)) return Invalid("A player's build isn't valid.");
         }
-        if (!AreValidObjectives(request.Objectives, results.Count, (int)(now - match.StartedAt).TotalSeconds))
+        if (!AreValidObjectives(request.Objectives, match.Players.OrderBy(p => p.Slot).Select(p => p.Team).ToList(),
+                (int)(now - match.StartedAt).TotalSeconds))
             return Invalid("The objectives taken aren't valid.");
 
         foreach (PlayerResult r in results) ApplyResult(match.Players.First(p => p.Slot == r.Slot), r);
@@ -241,14 +242,16 @@ public static partial class MatchEndpoints
 
     const int MaxObjectives = 300;
 
-    // Every take names a known kind of id, a team, a slot in the lineup (or -1) and a time within the match. A small
-    // allowance on the time covers the client's clock running ahead of the backend's.
-    static bool AreValidObjectives(List<ObjectiveTake>? takes, int players, int durationSeconds)
+    // Every take names a known kind of id, a team, a slot in the lineup on that team (or -1) and a time within the
+    // match. `teams` is the lineup's team by slot. A small allowance on the time covers the client's clock running
+    // ahead of the backend's.
+    static bool AreValidObjectives(List<ObjectiveTake>? takes, List<TeamSide> teams, int durationSeconds)
     {
         if (takes == null) return true;
         if (takes.Count > MaxObjectives) return false;
         return takes.All(t => t != null && t.Objective != null && IdPattern().IsMatch(t.Objective)
-            && Enum.TryParse(t.Team, ignoreCase: true, out TeamSide _) && t.Slot >= -1 && t.Slot < players
+            && Enum.TryParse(t.Team, ignoreCase: true, out TeamSide team) && Enum.IsDefined(team)
+            && t.Slot >= -1 && t.Slot < teams.Count && (t.Slot == -1 || teams[t.Slot] == team)
             && t.AtSeconds >= 0 && t.AtSeconds <= durationSeconds + 60);
     }
 

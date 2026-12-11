@@ -102,7 +102,7 @@ Matches with no logged-in players aren't sent. Game-server matches have no `crea
 - refuses results less than 15 seconds after the start, results that don't list every player, and impossible numbers;
 - marks matches where the in-game cheat menu was used, which stay in the history but out of the stats.
 
-**Map objectives** (both ways): `objectives` lists every objective taken, `{objective, team, slot, atSeconds}`. `objective` is the game's id (`juggernaut`, `guardian`, `reliquary`, `shrine`, `shrine_ember`, `shard_might`, ...), `slot` the hero who took it or `-1` for the whole team (a shrine, or a monster finished off by a creep or tower). At most 300, each with a known team, a slot in the lineup and a time within the match; they're stored in match order in `matches.objectives` (jsonb, null for older matches, which return `[]`). The field is optional, so older game builds still record.
+**Map objectives** (both ways): `objectives` lists every objective taken, `{objective, team, slot, atSeconds}`. `objective` is the game's id (`juggernaut`, `guardian`, `reliquary`, `shrine`, `shrine_ember`, `shard_might`, ...), `slot` the hero who took it or `-1` for the whole team (a shrine, or a monster finished off by a creep or tower). At most 300, each with a known team, a slot in the lineup on that team (or -1) and a time within the match; they're stored in match order in `matches.objectives` (jsonb, null for older matches, which return `[]`). The field is optional, so older game builds still record.
 
 A match that's left early never gets a result, so it never counts. This makes casual cheating hard, but a modified client could still lie about offline matches.
 

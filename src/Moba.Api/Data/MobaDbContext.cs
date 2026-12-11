@@ -51,6 +51,7 @@ public class MobaDbContext(DbContextOptions<MobaDbContext> options) : DbContext(
             e.Property(m => m.Mode).HasConversion<string>().HasMaxLength(8);
             e.Property(m => m.WinnerTeam).HasConversion<string>().HasMaxLength(8);
             e.Property(m => m.MapLayout).HasMaxLength(32);
+            e.Property(m => m.Objectives).HasColumnType("jsonb");
             e.Property(m => m.StartedAt).HasDefaultValueSql("now()");
             e.HasIndex(m => m.StartedAt);
             e.HasOne(m => m.CreatedBy).WithMany().HasForeignKey(m => m.CreatedById).OnDelete(DeleteBehavior.SetNull);

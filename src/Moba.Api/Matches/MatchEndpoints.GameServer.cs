@@ -91,6 +91,8 @@ public static partial class MatchEndpoints
             if (!IsPossible(p.Result)) return Invalid("Some of the numbers are impossible.");
             if (!IsValidBuild(p.Result.Build)) return Invalid("A player's build isn't valid.");
         }
+        if (!AreValidObjectives(request.Objectives, players.Count, request.DurationSeconds))
+            return Invalid("The objectives taken aren't valid.");
         List<Guid> known = accounts.OfType<Guid>().ToList();
         if (known.Count != known.Distinct().Count()) return Invalid("An account can only play one hero in a match.");
         if (await db.Accounts.CountAsync(a => known.Contains(a.Id)) != known.Count) return Invalid("Unknown account.");
@@ -105,6 +107,7 @@ public static partial class MatchEndpoints
             EndedAt = now,
             WinnerTeam = winner,
             CheatsUsed = request.CheatsUsed,
+            Objectives = SerializeObjectives(request.Objectives),
         };
         for (int slot = 0; slot < players.Count; slot++)
         {

@@ -151,6 +151,10 @@ namespace Moba.Api.Data.Migrations
                         .HasColumnType("character varying(8)")
                         .HasColumnName("mode");
 
+                    b.Property<string>("Objectives")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("objectives");
+
                     b.Property<DateTime>("StartedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")

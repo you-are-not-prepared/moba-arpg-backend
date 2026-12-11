@@ -106,11 +106,14 @@ public static partial class MatchEndpoints
             if (!IsPossible(r)) return Invalid("Some of the numbers are impossible.");
             if (!IsValidBuild(r.Build)) return Invalid("A player's build isn't valid.");
         }
+        if (!AreValidObjectives(request.Objectives, results.Count, (int)(now - match.StartedAt).TotalSeconds))
+            return Invalid("The objectives taken aren't valid.");
 
         foreach (PlayerResult r in results) ApplyResult(match.Players.First(p => p.Slot == r.Slot), r);
         match.WinnerTeam = winner;
         match.EndedAt = now;
         match.CheatsUsed = request.CheatsUsed;
+        match.Objectives = SerializeObjectives(request.Objectives);
         await db.SaveChangesAsync();
         return Results.NoContent();
     }
@@ -182,7 +185,8 @@ public static partial class MatchEndpoints
         return Results.Ok(new MatchDetailResponse(
             match.Id, match.Mode.ToString(), match.MapLayout, match.StartedAt,
             (int)(match.EndedAt!.Value - match.StartedAt).TotalSeconds,
-            match.WinnerTeam?.ToString() ?? "", mine.Team == match.WinnerTeam, match.CheatsUsed, mine.Slot, players));
+            match.WinnerTeam?.ToString() ?? "", mine.Team == match.WinnerTeam, match.CheatsUsed, mine.Slot, players,
+            ObjectivesOf(match)));
     }
 
     static bool IsPossible(PlayerResult r) =>
@@ -232,6 +236,29 @@ public static partial class MatchEndpoints
     static PlayerBuild Normalize(PlayerBuild build) => new(
         build.Items?.Select(i => i ?? "").ToList() ?? [],
         build.Spells?.Select(s => new SpellBuild(s.Id ?? "", s.Mods?.Select(m => m ?? "").ToList() ?? [], s.Rank)).ToList() ?? []);
+
+    // ---------- Objectives ----------
+
+    const int MaxObjectives = 300;
+
+    // Every take names a known kind of id, a team, a slot in the lineup (or -1) and a time within the match. A small
+    // allowance on the time covers the client's clock running ahead of the backend's.
+    static bool AreValidObjectives(List<ObjectiveTake>? takes, int players, int durationSeconds)
+    {
+        if (takes == null) return true;
+        if (takes.Count > MaxObjectives) return false;
+        return takes.All(t => t != null && t.Objective != null && IdPattern().IsMatch(t.Objective)
+            && Enum.TryParse(t.Team, ignoreCase: true, out TeamSide _) && t.Slot >= -1 && t.Slot < players
+            && t.AtSeconds >= 0 && t.AtSeconds <= durationSeconds + 60);
+    }
+
+    static string? SerializeObjectives(List<ObjectiveTake>? takes) => takes == null ? null : JsonSerializer.Serialize(
+        takes.Select(t => new ObjectiveTake(t.Objective, Enum.Parse<TeamSide>(t.Team!, ignoreCase: true).ToString(), t.Slot, t.AtSeconds))
+            .OrderBy(t => t.AtSeconds).ToList(), JsonOptions);
+
+    internal static List<ObjectiveTake> ObjectivesOf(Match match) => match.Objectives != null
+        ? JsonSerializer.Deserialize<List<ObjectiveTake>>(match.Objectives, JsonOptions) ?? []
+        : [];
 
     static IResult Invalid(string message) => Results.BadRequest(new ApiError("invalid_input", message));
 }

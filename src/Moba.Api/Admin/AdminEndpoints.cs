@@ -220,7 +220,8 @@ public static class AdminEndpoints
 
         return Results.Ok(new AdminMatchDetail(
             m.Id, m.Mode.ToString(), m.MapLayout, SourceOf(m), m.StartedAt, m.EndedAt, DurationOf(m),
-            m.WinnerTeam?.ToString() ?? "", m.CheatsUsed, m.CreatedById, m.CreatedBy?.Username, players));
+            m.WinnerTeam?.ToString() ?? "", m.CheatsUsed, m.CreatedById, m.CreatedBy?.Username, players,
+            MatchEndpoints.ObjectivesOf(m)));
     }
 
     // ---------- Heroes ----------

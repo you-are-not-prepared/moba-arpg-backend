@@ -66,6 +66,9 @@ public class Match
     public Account? CreatedBy { get; set; }
     // The in-game cheat menu was used: kept in history, left out of stats.
     public bool CheatsUsed { get; set; }
+    // Map objectives taken, in order, as JSON: [{"objective":"juggernaut","team":"Blue","slot":2,"atSeconds":412}].
+    // Null for matches recorded before objectives were.
+    public string? Objectives { get; set; }
 
     public List<MatchPlayer> Players { get; set; } = [];
 }

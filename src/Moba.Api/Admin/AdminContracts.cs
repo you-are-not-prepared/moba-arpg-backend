@@ -56,7 +56,7 @@ public record AdminMatchRowPlayer(int Slot, string Team, string HeroId, bool IsB
 public record AdminMatchDetail(
     Guid MatchId, string Mode, string MapLayout, string Source, DateTime StartedAt, DateTime? EndedAt,
     int DurationSeconds, string WinnerTeam, bool CheatsUsed, Guid? CreatedById, string? CreatedBy,
-    List<AdminMatchPlayer> Players);
+    List<AdminMatchPlayer> Players, List<ObjectiveTake> Objectives);
 
 // `HasDetails` is false for matches recorded before damage and builds were tracked.
 public record AdminMatchPlayer(

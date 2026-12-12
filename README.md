@@ -50,18 +50,18 @@ JSON in and out. Errors always look like `{"error": "code", "message": "Text to 
 | `GET /me` | ✔ | `{accountId, email, username, level, xp, mmr, settings, isAdmin}` |
 | `PUT /me/settings` | ✔ | Replaces the settings with the JSON object in the body (max 16 KB) → `204` |
 | `POST /matches` | ✔ | Start a match: `{mode, mapLayout, players: [{team, heroId, isBot, isLocal}]}` → `201 {matchId}` |
-| `POST /matches/{id}/result` | ✔ | Finish it, once: `{winnerTeam, cheatsUsed, players: [{slot, level, kills, deaths, assists, creepScore, heroDamage, totalDamage, damageTaken, build}]}` → `204` |
+| `POST /matches/{id}/result` | ✔ | Finish it, once: `{winnerTeam, cheatsUsed, players: [{slot, level, kills, deaths, assists, creepScore, heroDamage, totalDamage, damageTaken, build}], objectives: [{objective, team, slot, atSeconds}]}` → `204` |
 | `GET /me/matches?limit=20` | ✔ | Finished matches, newest first, with every player's numbers (max 50) |
-| `GET /me/matches/{id}` | ✔ | One match in full: also each player's damage (to heroes, total, taken) and final build |
+| `GET /me/matches/{id}` | ✔ | One match in full: also each player's damage (to heroes, total, taken), final build, and the map objectives taken |
 | `GET /me/stats` | ✔ | Totals and per-hero matches/wins, without matches where cheats were used |
 | `POST /me/join-ticket` | ✔ | `{ticket, expiresAt}`: proof of who you are, for joining a game server (valid 2 minutes) |
 | `POST /server/join-tickets/redeem` | Server key | `{ticket}` → `{accountId, username}` |
-| `POST /server/matches` | Server key | A finished game-server match: `{mode, mapLayout, durationSeconds, winnerTeam, cheatsUsed, players: [{team, heroId, isBot, accountId, level, kills, deaths, assists, creepScore, heroDamage, totalDamage, damageTaken, build}]}` → `201 {matchId}` |
+| `POST /server/matches` | Server key | A finished game-server match: `{mode, mapLayout, durationSeconds, winnerTeam, cheatsUsed, players: [{team, heroId, isBot, accountId, level, kills, deaths, assists, creepScore, heroDamage, totalDamage, damageTaken, build}], objectives}` → `201 {matchId}` |
 | `GET /admin/overview?days=7` | Admin | Totals (players, new and active players, matches, cheat matches, average length) and finished matches per day by mode (max 90 days) |
 | `GET /admin/players?search=&sort=&page=&pageSize=` | Admin | Accounts, searchable by username or email; `sort` = `newest` (default), `lastLogin` or `username` |
 | `GET /admin/players/{id}` | Admin | One account: profile, stats, heroes, active sessions and the last 20 matches |
 | `GET /admin/matches?mode=&map=&hero=&source=&cheats=&accountId=&status=&page=&pageSize=` | Admin | Matches, newest first; `source` = `server` or `client`, `status` = `finished` (default), `unfinished` or `all` |
-| `GET /admin/matches/{id}` | Admin | One match: every player's numbers and build, who started it |
+| `GET /admin/matches/{id}` | Admin | One match: every player's numbers and build, the map objectives taken, who started it |
 | `GET /admin/heroes?days=&mode=&includeBots=` | Admin | Picks, wins, win rate and averages per hero, without cheat matches (all time unless `days`) |
 | `GET /admin/builds?days=&mode=&hero=` | Admin | How often each item, spell and mod is in players' final builds and their win rates; spells by rank, mods by spell. Without cheat matches or bots (all time unless `days`); says how many builds it covers |
 | `GET /health` | – | `{status, database}` |
@@ -101,6 +101,8 @@ Matches with no logged-in players aren't sent. Game-server matches have no `crea
 - accepts exactly **one** result per match, and only from the account that started it;
 - refuses results less than 15 seconds after the start, results that don't list every player, and impossible numbers;
 - marks matches where the in-game cheat menu was used, which stay in the history but out of the stats.
+
+**Map objectives** (both ways): `objectives` lists every objective taken, `{objective, team, slot, atSeconds}`. `objective` is the game's id (`juggernaut`, `guardian`, `reliquary`, `shrine`, `shrine_ember`, `shard_might`, ...), `slot` the hero who took it or `-1` for the whole team (a shrine, or a monster finished off by a creep or tower). At most 300, each with a known team, a slot in the lineup on that team (or -1) and a time within the match; they're stored in match order in `matches.objectives` (jsonb, null for older matches, which return `[]`). The field is optional, so older game builds still record.
 
 A match that's left early never gets a result, so it never counts. This makes casual cheating hard, but a modified client could still lie about offline matches.
 

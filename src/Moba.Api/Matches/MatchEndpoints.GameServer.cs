@@ -79,7 +79,7 @@ public static partial class MatchEndpoints
         var accounts = new List<Guid?>();
         foreach (ServerMatchPlayer p in players)
         {
-            if (!Enum.TryParse(p.Team, ignoreCase: true, out TeamSide _)) return Invalid("Unknown team.");
+            if (!Enum.TryParse(p.Team, ignoreCase: true, out TeamSide side) || !Enum.IsDefined(side)) return Invalid("Unknown team.");
             if (p.HeroId == null || !IdPattern().IsMatch(p.HeroId)) return Invalid("Unknown hero.");
             Guid? account = null;
             if (!string.IsNullOrEmpty(p.AccountId))
@@ -91,6 +91,9 @@ public static partial class MatchEndpoints
             if (!IsPossible(p.Result)) return Invalid("Some of the numbers are impossible.");
             if (!IsValidBuild(p.Result.Build)) return Invalid("A player's build isn't valid.");
         }
+        if (!AreValidObjectives(request.Objectives,
+                players.Select(p => Enum.Parse<TeamSide>(p.Team!, ignoreCase: true)).ToList(), request.DurationSeconds))
+            return Invalid("The objectives taken aren't valid.");
         List<Guid> known = accounts.OfType<Guid>().ToList();
         if (known.Count != known.Distinct().Count()) return Invalid("An account can only play one hero in a match.");
         if (await db.Accounts.CountAsync(a => known.Contains(a.Id)) != known.Count) return Invalid("Unknown account.");
@@ -105,6 +108,7 @@ public static partial class MatchEndpoints
             EndedAt = now,
             WinnerTeam = winner,
             CheatsUsed = request.CheatsUsed,
+            Objectives = SerializeObjectives(request.Objectives),
         };
         for (int slot = 0; slot < players.Count; slot++)
         {

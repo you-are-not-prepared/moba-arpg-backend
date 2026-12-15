@@ -54,7 +54,7 @@ public class Match
 {
     public Guid Id { get; set; }
     public MatchMode Mode { get; set; }
-    // Map layout id from the game ("classic", "zones", "delve").
+    // Map layout id from the game ("classic", "zones", "delve", "breach", "tidewater", "skyreach", "frontier", "gloamwood").
     public required string MapLayout { get; set; }
     public DateTime StartedAt { get; set; }
     public DateTime? EndedAt { get; set; }
